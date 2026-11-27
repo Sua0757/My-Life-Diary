@@ -2084,7 +2084,7 @@ function apoDiaryForDate(date){
   return state.apos.filter(a=>a.apoDate===date).slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))
     .map(a=>{
       const landing=(a.landing||'').trim().replace(/\s*\n+\s*/g,'　'); /* 複数行の着地は1行にまとめる */
-      return landing?apoLabel(a)+'⇒'+landing:apoLabel(a);
+      return landing?apoLabel(a)+'\n⇒'+landing:apoLabel(a);
     }).join('\n');
 }
 /* その日の12:00を過ぎたか（端末の時計基準） */
