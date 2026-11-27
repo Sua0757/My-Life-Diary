@@ -2085,7 +2085,7 @@ function apoDiaryForDate(date){
     .map(a=>{
       const landing=(a.landing||'').trim().replace(/\s*\n+\s*/g,'　'); /* 複数行の着地は1行にまとめる */
       return landing?apoLabel(a)+'\n⇒'+landing:apoLabel(a);
-    }).join('\n');
+    }).join('\n\n'); /* 複数人いる場合は1人ごとに空行を1行入れる */
 }
 /* その日の12:00を過ぎたか（端末の時計基準） */
 function noonPassed(date){ if(!date)return false; return Date.now()>=new Date(date+'T12:00:00').getTime(); }
