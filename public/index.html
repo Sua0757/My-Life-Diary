@@ -240,7 +240,9 @@ textarea.red, input.red{color:var(--red); font-weight:600;}
 
 /* schedule sheet */
 .slot-row{display:flex; align-items:center; gap:8px; border-bottom:1px dashed var(--line); padding:3px 0;}
-.slot-row .t{flex:none; width:56px; font-size:13px; font-weight:700; color:var(--indigo-deep); font-variant-numeric:tabular-nums;}
+.slot-row .t{flex:none; width:56px; font-size:13px; font-weight:700; color:var(--indigo-deep); font-variant-numeric:tabular-nums; cursor:pointer; user-select:none; -webkit-user-select:none; border-radius:6px; text-align:center; padding:4px 0;}
+.slot-row .t:active{background:var(--indigo-bg);}
+.slot-row .t.strike-on{color:var(--red); text-decoration:line-through; text-decoration-thickness:2px;}
 .slot-row input{border:none; background:none; border-radius:0; padding:6px 4px; font-size:14px;}
 .slot-row input:focus{outline:none; background:var(--indigo-bg);}
 .slot-row .slot-ta{flex:1; min-width:0; border:none; background:none; border-radius:6px; padding:6px 4px; font-size:calc(14px * var(--fs,1)); line-height:1.35; min-height:0; height:auto; resize:none; overflow:hidden; white-space:pre-wrap; word-break:break-word;}
@@ -2055,7 +2057,7 @@ function ensureSheet(date){
       longGoal:c.longGoal||'',monthGoal:c.monthGoal||'',todayGoal:'',sleep:'',wake:'',startW:c.startW||'',endW:c.endW||'',
       slots:{},slotsRed:{},slotABC:{},slotStrike:{},todo1:{},todo2:{},metrics:{},metricCarried:false,metricGoals:Object.assign({},c.metricGoals||{}),
       evCount:'',evCost:'',evLine:'',
-      mood:0,ach10:0,apoList:apoListForDate(date),score:'',scoreWhy:'',diary:''
+      mood:0,ach10:0,apoList:apoListForDate(date),score:'',scoreWhy:'',diary:apoDiaryForDate(date)
     };
     applyCarriedMetrics(date); /* その日の昼12時を過ぎていれば、前日までの結果を引き継ぐ */
     save();
@@ -2065,14 +2067,24 @@ function ensureSheet(date){
 /* アポ記録の「アポ日」がその日と同じ記録から、「名前（仕事、年齢、年収）」の形で
    1人1行のリストを作る（アポが複数いれば下に連なる）。手修正できるよう、
    呼び出し側（シート新規作成時・↺ボタン）でしか使わず、自動で上書きし続けはしない */
+/* アポ記録1件の「名前（仕事、年齢、年収）」部分を作る（共通部品） */
+function apoLabel(a){
+  const job=joinVal(a.jobSel,a.job);
+  const age=a.age!==''?grownNumber(a.age,a.ageYear):'';
+  const income=joinVal(a.incomeSel,a.income);
+  const parts=[job,age,income].filter(Boolean);
+  return (a.name||'（名前未入力）')+(parts.length?'（'+parts.join('、')+'）':'');
+}
 function apoListForDate(date){
   return state.apos.filter(a=>a.apoDate===date).slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))
+    .map(apoLabel).join('\n');
+}
+/* ３行日報：アポ日が同じ記録から「名前（仕事、年齢、年収）⇒着地の内容」の形で1人1行作る */
+function apoDiaryForDate(date){
+  return state.apos.filter(a=>a.apoDate===date).slice().sort((a,b)=>(a.createdAt||0)-(b.createdAt||0))
     .map(a=>{
-      const job=joinVal(a.jobSel,a.job);
-      const age=a.age!==''?grownNumber(a.age,a.ageYear):'';
-      const income=joinVal(a.incomeSel,a.income);
-      const parts=[job,age,income].filter(Boolean);
-      return (a.name||'（名前未入力）')+(parts.length?'（'+parts.join('、')+'）':'');
+      const landing=(a.landing||'').trim().replace(/\s*\n+\s*/g,'　'); /* 複数行の着地は1行にまとめる */
+      return landing?apoLabel(a)+'⇒'+landing:apoLabel(a);
     }).join('\n');
 }
 /* その日の12:00を過ぎたか（端末の時計基準） */
@@ -2223,8 +2235,8 @@ function sheetView(date){
     F('終業時間',timeSel(date,'endW',s.endW))+'</div>'+
     '<p class="hint">分は00・15・30・45から選べます。始業時間・終業時間と「今月の数字」の目標欄は、変更しない限り翌日以降のシートにも自動で引き継がれます。</p>'+
     '<div class="slot-row" style="border-bottom:none"><span class="t"></span><span style="flex:1;font-size:11px;font-weight:700;color:var(--indigo-deep)">予定</span><span style="flex:1;font-size:11px;font-weight:700;color:var(--red)">変更</span><span style="flex:none;width:96px;text-align:center;font-size:11px;font-weight:700;color:var(--red)">ABC</span></div>'+
-    tpl.timeSlots.map(t=>'<div class="slot-row"><span class="t">'+esc(t)+'-</span><textarea rows="1" class="slot-ta'+((s.slotStrike||{})[t]?' strike':'')+'" oninput="setSheetSlot(\''+date+'\',\''+esc(t)+'\',this.value)" onpointerup="slotTapToggle(\''+date+'\',\''+esc(t)+'\',event)" onmousedown="if(event.detail>1)event.preventDefault()">'+esc(s.slots[t]||'')+'</textarea><textarea rows="1" class="slot-ta slot-red" oninput="setSheetSlotRed(\''+date+'\',\''+esc(t)+'\',this.value)">'+esc((s.slotsRed||{})[t]||'')+'</textarea>'+abcBtns(date,t,abc[t]||'')+'</div>').join('')+
-    '<p class="hint" style="margin-top:6px">右の赤い欄には、振り返りで予定変更があった場合の実際の行動を記入します。<br>ダブルタップすると予定の文字を線で消すことが可能です。元に戻す場合も、ダブルタップして下さい。</p>'+
+    tpl.timeSlots.map(t=>'<div class="slot-row"><span class="t'+((s.slotStrike||{})[t]?' strike-on':'')+'" onclick="toggleSlotStrike(\''+date+'\',\''+esc(t)+'\')" role="button" aria-label="予定に線を引く/戻す">'+esc(t)+'-</span><textarea rows="1" class="slot-ta'+((s.slotStrike||{})[t]?' strike':'')+'" oninput="setSheetSlot(\''+date+'\',\''+esc(t)+'\',this.value)" onpointerup="slotTapToggle(\''+date+'\',\''+esc(t)+'\',event)" onmousedown="if(event.detail>1)event.preventDefault()">'+esc(s.slots[t]||'')+'</textarea><textarea rows="1" class="slot-ta slot-red" oninput="setSheetSlotRed(\''+date+'\',\''+esc(t)+'\',this.value)">'+esc((s.slotsRed||{})[t]||'')+'</textarea>'+abcBtns(date,t,abc[t]||'')+'</div>').join('')+
+    '<p class="hint" style="margin-top:6px">右の赤い欄には、振り返りで予定変更があった場合の実際の行動を記入します。<br>時刻の部分をタップすると予定の文字に線を引けます。もう一度タップすると元に戻ります。</p>'+
     '<p class="hint" style="margin-top:8px">① 今日やるタスク全てに番号を振る ② 番号を元にスケジュールに記載 ③ 1日の最後に実際の行動を記入 ④ 各行動にABCを付ける<br>（A：目標に繋がる／B：繋がらない／C：繋がらないが生活に必要）</p>'+
   '</div>'+
   '<div class="card"><div class="section-label" style="margin-top:0">'+esc(tpl.todo1Title||'毎日ToDo')+'</div>'+
@@ -2253,7 +2265,9 @@ function sheetView(date){
     F(esc(tpl.apoListTitle||'今日のアポした人リスト（箇条書き）'),'<div class="voice-wrap"><textarea id="sh_apo" oninput="setSheet(\''+date+'\',\'apoList\',this.value)">'+esc(s.apoList)+'</textarea>'+micBtn('sh_apo')+'</div>',
       'アポ記録の「アポ日」が同じ日のものを自動で反映（名前（仕事、年齢、年収））。手修正もできます')+
     '<div class="btn-row"><button class="btn subtle small" onclick="setSheet(\''+date+'\',\'apoList\',apoListForDate(\''+date+'\'));render()">↺ 今日のアポ記録を反映</button></div>'+
-    F('３行日報（気付きなど）　→何をやったのか？結果は？結果の原因は？','<div class="voice-wrap"><textarea id="sh_di" class="red" oninput="setSheet(\''+date+'\',\'diary\',this.value)">'+esc(s.diary)+'</textarea>'+micBtn('sh_di')+'</div>')+
+    F('３行日報（気付きなど）　→何をやったのか？結果は？結果の原因は？','<div class="voice-wrap"><textarea id="sh_di" class="red" oninput="setSheet(\''+date+'\',\'diary\',this.value)">'+esc(s.diary)+'</textarea>'+micBtn('sh_di')+'</div>',
+      'アポ記録の「アポ日」が同じ日のものを自動で反映（名前（仕事、年齢、年収）⇒着地）。手修正もできます')+
+    '<div class="btn-row"><button class="btn subtle small" onclick="setSheet(\''+date+'\',\'diary\',apoDiaryForDate(\''+date+'\'));render()">↺ 今日のアポ記録を反映</button></div>'+
     (tpl.customFields||[]).map((cf,i)=>F(esc(cf),'<div class="voice-wrap"><textarea id="sh_cf'+i+'" oninput="setSheetCustom(\''+date+'\','+i+',this.value)">'+esc((s.custom||{})[cf]||'')+'</textarea>'+micBtn('sh_cf'+i)+'</div>')).join('')+
   '</div>'+
   '<div class="btn-row"><button class="btn ghost block" onclick="subView={type:\'sheetA4\',date:\''+date+'\'};render();window.scrollTo(0,0)">🖨 A4サイズでプレビュー</button></div>'+
